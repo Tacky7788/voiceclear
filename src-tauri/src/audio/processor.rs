@@ -140,6 +140,7 @@ impl DspChain {
         let mut v = self.transient_duck.process_sample(sample);
         let gate_gain = self.gate.compute_gain(v.abs());
         v *= gate_gain;
+        v *= 0.5; // -6dB headroom before EQ/processing
         v = self.eq_low.process(v);
         v = self.eq_mid.process(v);
         v = self.eq_high.process(v);
@@ -147,6 +148,7 @@ impl DspChain {
         let comp_gain = self.comp.compute_gain(v.abs());
         v *= comp_gain;
         v = self.exciter.process_sample(v);
+        v *= 2.0; // restore +6dB
         v = self.limiter.process_sample(v);
         v
     }

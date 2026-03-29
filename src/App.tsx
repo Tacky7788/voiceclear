@@ -12,13 +12,30 @@ const PRESET_MAP: Record<Preset, { label: string; desc: string; index: number }>
   soft: { label: 'ソフト', desc: '歌・ASMR向け', index: 2 },
 }
 
+// Settings persistence
+const STORAGE_KEY = 'voiceclear-settings'
+function loadSettings() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (raw) return JSON.parse(raw)
+  } catch {}
+  return {}
+}
+function saveSettings(s: Record<string, unknown>) {
+  try {
+    const prev = loadSettings()
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...prev, ...s }))
+  } catch {}
+}
+
 function App() {
+  const saved = loadSettings()
   const [inputDevice, setInputDevice] = useState('')
   const [outputDevice, setOutputDevice] = useState('')
   const [inputDevices, setInputDevices] = useState<string[]>([])
   const [outputDevices, setOutputDevices] = useState<string[]>([])
-  const [preset, setPreset] = useState<Preset>('natural')
-  const [aiMode, setAiMode] = useState<AiMode>(2) // しっかり default
+  const [preset, setPreset] = useState<Preset>(saved.preset ?? 'natural')
+  const [aiMode, setAiMode] = useState<AiMode>(saved.aiMode ?? 2)
   const [isProcessing, setIsProcessing] = useState(false)
   const [isBypassed, setIsBypassed] = useState(false)
   const [monitoring, setMonitoring] = useState(false)
@@ -26,8 +43,8 @@ function App() {
   const [inputLevel, setInputLevel] = useState(-60)
   const [outputLevel, setOutputLevel] = useState(-60)
   const [showDf3, setShowDf3] = useState(false)
-  const [attenLim, setAttenLim] = useState(25)
-  const [pfValue, setPfValue] = useState(2)
+  const [attenLim, setAttenLim] = useState(saved.attenLim ?? 25)
+  const [pfValue, setPfValue] = useState(saved.pfValue ?? 2)
   const [minThresh, setMinThresh] = useState(-10)
 
   // Load devices
@@ -70,13 +87,13 @@ function App() {
     return () => clearInterval(id)
   }, [isProcessing])
 
-  const handleAiMode = (mode: AiMode) => { setAiMode(mode); invoke('set_ai_mode', { mode }).catch(() => {}) }
-  const handlePreset = (p: Preset) => { setPreset(p); invoke('set_preset', { index: PRESET_MAP[p].index }).catch(() => {}) }
+  const handleAiMode = (mode: AiMode) => { setAiMode(mode); saveSettings({ aiMode: mode }); invoke('set_ai_mode', { mode }).catch(() => {}) }
+  const handlePreset = (p: Preset) => { setPreset(p); saveSettings({ preset: p }); invoke('set_preset', { index: PRESET_MAP[p].index }).catch(() => {}) }
   const handleBypass = () => { setIsBypassed(!isBypassed); invoke('set_bypass', { bypass: !isBypassed }).catch(() => {}) }
   const handleMonitor = () => { const n = !monitoring; setMonitoring(n); invoke('set_monitor', { enabled: n }).catch(() => {}) }
   const handleAttenLim = (v: number) => {
-    setAttenLim(v)
-    invoke('set_df3_params', { attenLim: v * 10, pfBeta: 2, minThresh: -100, maxErb: 300, maxDf: 200 }).catch(() => {})
+    setAttenLim(v); saveSettings({ attenLim: v })
+    invoke('set_df3_params', { attenLim: v * 10, pfBeta: pfValue, minThresh: minThresh * 10, maxErb: 300, maxDf: 200 }).catch(() => {})
   }
 
   const dbPct = (db: number) => Math.max(0, Math.min(100, ((Math.max(-60, Math.min(0, db)) + 60) / 60) * 100))
