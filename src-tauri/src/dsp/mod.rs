@@ -1,4 +1,5 @@
 pub mod biquad;
+pub mod comfort_noise;
 pub mod compressor;
 pub mod deesser;
 pub mod exciter;

@@ -16,6 +16,7 @@ use crate::dsp::{
     deesser::DeesserState,
     exciter::ExciterState,
     gate::GateState,
+    comfort_noise::ComfortNoise,
     transient_duck::TransientDucker,
     limiter::LimiterState,
 };
@@ -33,6 +34,7 @@ struct DspChain {
     gate: GateState,
     comp: CompressorState,
     deesser: DeesserState,
+    comfort_noise: ComfortNoise,
     transient_duck: TransientDucker,
     exciter: ExciterState,
     limiter: LimiterState,
@@ -62,6 +64,7 @@ impl DspChain {
         );
         let deesser = DeesserState::new(p.deesser_freq, p.deesser_threshold, p.deesser_ratio, sr);
         let limiter = LimiterState::new(p.limiter_threshold, sr);
+        let comfort_noise = ComfortNoise::new(sr);
         let transient_duck = TransientDucker::new(sr);
         let exciter = ExciterState::new(3000.0, 0.08, 0.05, sr);
 
@@ -73,6 +76,7 @@ impl DspChain {
             gate,
             comp,
             deesser,
+            comfort_noise,
             transient_duck,
             exciter,
             limiter,
@@ -140,7 +144,9 @@ impl DspChain {
     fn process_dsp_chain(&mut self, sample: f32) -> f32 {
         let mut v = self.transient_duck.process_sample(sample);
         let gate_gain = self.gate.compute_gain(v.abs());
+        let gate_open = self.gate.is_open;
         v *= gate_gain;
+        v = self.comfort_noise.process_sample(v, gate_open);
         v *= 0.5; // -6dB headroom before EQ/processing
         v = self.eq_low.process(v);
         v = self.eq_mid.process(v);
@@ -175,6 +181,7 @@ pub struct ProcessorControls {
     pub max_erb_thresh_x10: Arc<AtomicI32>, // max_db_erb_thresh * 10
     pub max_df_thresh_x10: Arc<AtomicI32>,  // max_db_df_thresh * 10
     pub enhance_enabled: Arc<AtomicBool>,
+    pub comfort_noise_enabled: Arc<AtomicBool>,
     pub monitor_enabled: Arc<AtomicBool>,
     pub monitor_producer: Arc<Mutex<Option<super::ring_buffer::RbProducer>>>,
 }
@@ -244,6 +251,7 @@ pub fn start_processor(
             let ai_mode = controls.ai_mode.load(Ordering::Relaxed);
             let mon_on = controls.monitor_enabled.load(Ordering::Relaxed);
             let enhance_on = controls.enhance_enabled.load(Ordering::Relaxed) && flashsr.is_some();
+            chain.comfort_noise.enabled = controls.comfort_noise_enabled.load(Ordering::Relaxed);
             if let Some(ref mut d) = df3_denoiser {
                 d.set_atten_lim(controls.atten_lim_x10.load(Ordering::Relaxed) as f32 / 10.0);
                 d.set_post_filter_beta(controls.pf_beta_x100.load(Ordering::Relaxed) as f32 / 100.0);

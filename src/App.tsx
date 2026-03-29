@@ -40,6 +40,7 @@ function App() {
   const [isBypassed, setIsBypassed] = useState(false)
   const [monitoring, setMonitoring] = useState(false)
   const [enhance, setEnhance] = useState(saved.enhance ?? false)
+  const [comfortNoise, setComfortNoise] = useState(saved.comfortNoise ?? false)
   const [latencyMs, setLatencyMs] = useState(0)
   const [inputLevel, setInputLevel] = useState(-60)
   const [outputLevel, setOutputLevel] = useState(-60)
@@ -205,6 +206,21 @@ function App() {
             <button onClick={() => { const n = !enhance; setEnhance(n); saveSettings({ enhance: n }); invoke('set_enhance', { enabled: n }).catch(() => {}) }}
               className={cn('relative w-11 h-6 rounded-full shrink-0 cursor-pointer', enhance ? 'bg-[var(--color-green)]' : 'bg-[var(--color-border)]')}>
               <div className={cn('absolute top-1 left-1 size-4 bg-white rounded-full shadow transition-transform', enhance ? 'translate-x-5' : 'translate-x-0')} />
+            </button>
+          </div>
+
+          {/* Comfort Noise toggle */}
+          <div className={cn(
+            'rounded-xl px-3 py-2.5 border flex items-center justify-between',
+            comfortNoise ? 'bg-[var(--color-green-dim)] border-[var(--color-green)]/20' : 'bg-[var(--color-card)] border-[var(--color-border)]'
+          )}>
+            <div>
+              <div className="text-[12px] text-[var(--color-text-dim)] font-semibold">自然な無音</div>
+              <div className="text-[9px] text-[var(--color-text-faint)] mt-0.5">無音時に自然な部屋のトーンを生成</div>
+            </div>
+            <button onClick={() => { const n = !comfortNoise; setComfortNoise(n); saveSettings({ comfortNoise: n }); invoke('set_comfort_noise', { enabled: n }).catch(() => {}) }}
+              className={cn('relative w-11 h-6 rounded-full shrink-0 cursor-pointer', comfortNoise ? 'bg-[var(--color-green)]' : 'bg-[var(--color-border)]')}>
+              <div className={cn('absolute top-1 left-1 size-4 bg-white rounded-full shadow transition-transform', comfortNoise ? 'translate-x-5' : 'translate-x-0')} />
             </button>
           </div>
 
