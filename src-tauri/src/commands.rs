@@ -252,6 +252,45 @@ pub fn set_monitor(state: State<AudioPipelineState>, enabled: bool) -> Result<()
     Ok(())
 }
 
+/// Calibrate voice: record for `duration_secs`, analyze, return profile
+#[tauri::command]
+pub fn calibrate_voice(duration_secs: u32) -> Result<crate::audio::calibration::CalibrationProfile, String> {
+    use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+    use std::sync::{Arc, Mutex as StdMutex};
+
+    let host = cpal::default_host();
+    let device = host.default_input_device().ok_or("No input device")?;
+    let config = device.default_input_config().map_err(|e| e.to_string())?;
+    let channels = config.channels() as usize;
+
+    let samples: Arc<StdMutex<Vec<f32>>> = Arc::new(StdMutex::new(Vec::new()));
+    let samples_clone = Arc::clone(&samples);
+
+    let stream = device.build_input_stream(
+        &config.config(),
+        move |data: &[f32], _: &_| {
+            if let Ok(mut s) = samples_clone.lock() {
+                if channels == 1 {
+                    s.extend_from_slice(data);
+                } else {
+                    for chunk in data.chunks(channels) {
+                        s.push(chunk.iter().sum::<f32>() / channels as f32);
+                    }
+                }
+            }
+        },
+        |_| {},
+        None,
+    ).map_err(|e| e.to_string())?;
+
+    stream.play().map_err(|e| e.to_string())?;
+    std::thread::sleep(std::time::Duration::from_secs(duration_secs as u64));
+    drop(stream);
+
+    let data = samples.lock().unwrap().clone();
+    crate::audio::calibration::analyze_voice(&data).map_err(|e| e.to_string())
+}
+
 #[derive(serde::Serialize)]
 pub struct AudioStats {
     pub processing_time_us: u64,

@@ -41,6 +41,9 @@ function App() {
   const [monitoring, setMonitoring] = useState(false)
   const [enhance, setEnhance] = useState(saved.enhance ?? false)
   const [comfortNoise, setComfortNoise] = useState(saved.comfortNoise ?? false)
+  const [calibrating, setCalibrating] = useState(false)
+  const [calibDuration, setCalibDuration] = useState(15)
+  const [calibResult, setCalibResult] = useState<string | null>(null)
   const [latencyMs, setLatencyMs] = useState(0)
   const [inputLevel, setInputLevel] = useState(-60)
   const [outputLevel, setOutputLevel] = useState(-60)
@@ -222,6 +225,37 @@ function App() {
               className={cn('relative w-11 h-6 rounded-full shrink-0 cursor-pointer', comfortNoise ? 'bg-[var(--color-green)]' : 'bg-[var(--color-border)]')}>
               <div className={cn('absolute top-1 left-1 size-4 bg-white rounded-full shadow transition-transform', comfortNoise ? 'translate-x-5' : 'translate-x-0')} />
             </button>
+          </div>
+
+          {/* Voice Calibration */}
+          <div className="bg-[var(--color-card)] rounded-xl border border-[var(--color-border)] px-3 py-2.5">
+            <div className="text-[12px] text-[var(--color-text-dim)] font-semibold mb-2">声の分析</div>
+            <div className="flex items-center gap-2 mb-2">
+              <select value={calibDuration} onChange={e => setCalibDuration(Number(e.target.value))}
+                className="bg-[var(--color-bg)] border border-[var(--color-border)] rounded px-2 py-1 text-[11px] text-[var(--color-text)] cursor-pointer outline-none appearance-none">
+                <option value={10}>10秒</option>
+                <option value={15}>15秒</option>
+                <option value={30}>30秒</option>
+              </select>
+              <button
+                onClick={async () => {
+                  setCalibrating(true); setCalibResult(null)
+                  try {
+                    const p = await invoke<any>('calibrate_voice', { durationSecs: calibDuration })
+                    setCalibResult(`F0: ${p.f0_median.toFixed(0)}Hz / HPF: ${p.hpf_cutoff.toFixed(0)}Hz / Gate: ${p.gate_threshold.toFixed(0)}dB`)
+                    saveSettings({ calibration: p })
+                  } catch (e) { setCalibResult(`エラー: ${e}`) }
+                  setCalibrating(false)
+                }}
+                disabled={calibrating}
+                className={cn(
+                  'flex-1 h-8 rounded-lg text-[11px] font-bold cursor-pointer',
+                  calibrating ? 'bg-[var(--color-amber)] text-black' : 'bg-[var(--color-green-dim)] text-[var(--color-green)] border border-[var(--color-green)]/30'
+                )}>
+                {calibrating ? `分析中... ${calibDuration}秒` : '声を分析'}
+              </button>
+            </div>
+            {calibResult && <div className="text-[9px] text-[var(--color-text-faint)]">{calibResult}</div>}
           </div>
 
           {/* DF3 advanced params (collapsible) */}

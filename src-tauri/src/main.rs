@@ -20,6 +20,7 @@ fn main() {
             commands::set_comfort_noise,
             commands::set_enhance,
             commands::set_monitor,
+            commands::calibrate_voice,
             commands::get_stats,
         ])
         .run(tauri::generate_context!())

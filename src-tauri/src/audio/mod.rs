@@ -1,4 +1,5 @@
 pub mod ai_denoise;
+pub mod calibration;
 pub mod capture;
 pub mod flashsr;
 pub mod gtcrn_denoise;
