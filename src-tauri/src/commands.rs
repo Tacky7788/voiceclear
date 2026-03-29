@@ -73,6 +73,7 @@ pub fn start_processing(
     let min_db_thresh_x10 = Arc::new(AtomicI32::new(-100)); // -10.0
     let max_erb_thresh_x10 = Arc::new(AtomicI32::new(300)); // 30.0
     let max_df_thresh_x10 = Arc::new(AtomicI32::new(200));  // 20.0
+    let enhance_enabled = Arc::new(AtomicBool::new(false));
     let monitor_enabled = Arc::new(AtomicBool::new(false));
     let monitor_producer: Arc<std::sync::Mutex<Option<RbProducer>>> = Arc::new(std::sync::Mutex::new(None));
 
@@ -90,6 +91,7 @@ pub fn start_processing(
         min_db_thresh_x10: Arc::clone(&min_db_thresh_x10),
         max_erb_thresh_x10: Arc::clone(&max_erb_thresh_x10),
         max_df_thresh_x10: Arc::clone(&max_df_thresh_x10),
+        enhance_enabled: Arc::clone(&enhance_enabled),
         monitor_enabled: Arc::clone(&monitor_enabled),
         monitor_producer: Arc::clone(&monitor_producer),
     };
@@ -128,6 +130,7 @@ pub fn start_processing(
             min_db_thresh_x10,
             max_erb_thresh_x10,
             max_df_thresh_x10,
+            enhance_enabled,
             monitor_enabled,
             monitor_producer,
         },
@@ -200,6 +203,15 @@ pub fn set_df3_params(
         pipeline.controls.min_db_thresh_x10.store(min_thresh, Ordering::Relaxed);
         pipeline.controls.max_erb_thresh_x10.store(max_erb, Ordering::Relaxed);
         pipeline.controls.max_df_thresh_x10.store(max_df, Ordering::Relaxed);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn set_enhance(state: State<AudioPipelineState>, enabled: bool) -> Result<(), String> {
+    let guard = state.0.lock().unwrap();
+    if let Some(pipeline) = &*guard {
+        pipeline.controls.enhance_enabled.store(enabled, Ordering::Relaxed);
     }
     Ok(())
 }

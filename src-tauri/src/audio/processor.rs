@@ -8,6 +8,7 @@ use std::time::Instant;
 use ringbuf::traits::{Consumer, Observer, Producer};
 
 use crate::audio::ai_denoise::AiDenoiser;
+use crate::audio::flashsr::FlashSR;
 use crate::audio::gtcrn_denoise::GtcrnDenoiser;
 use crate::dsp::{
     biquad::BiquadState,
@@ -173,6 +174,7 @@ pub struct ProcessorControls {
     pub min_db_thresh_x10: Arc<AtomicI32>,  // min_db_thresh * 10
     pub max_erb_thresh_x10: Arc<AtomicI32>, // max_db_erb_thresh * 10
     pub max_df_thresh_x10: Arc<AtomicI32>,  // max_db_df_thresh * 10
+    pub enhance_enabled: Arc<AtomicBool>,
     pub monitor_enabled: Arc<AtomicBool>,
     pub monitor_producer: Arc<Mutex<Option<super::ring_buffer::RbProducer>>>,
 }
@@ -218,6 +220,19 @@ pub fn start_processor(
             None => None,
         };
 
+        let flashsr_path = exe_dir.as_ref().and_then(|d| {
+            let candidates = vec![
+                d.join("models").join("flashsr.onnx"),
+                d.join("..").join("..").join("..").join("models").join("flashsr.onnx"),
+            ];
+            candidates.into_iter().find(|p| p.exists())
+        });
+
+        let mut flashsr: Option<FlashSR> = match &flashsr_path {
+            Some(p) => FlashSR::new(p.to_str().unwrap()).ok(),
+            None => None,
+        };
+
         let mut chunk_buf: Vec<f32> = Vec::with_capacity(480);
 
         while controls.running.load(Ordering::Relaxed) {
@@ -227,6 +242,7 @@ pub fn start_processor(
             let bypass = controls.bypass.load(Ordering::Relaxed);
             let ai_mode = controls.ai_mode.load(Ordering::Relaxed);
             let mon_on = controls.monitor_enabled.load(Ordering::Relaxed);
+            let enhance_on = controls.enhance_enabled.load(Ordering::Relaxed) && flashsr.is_some();
             if let Some(ref mut d) = df3_denoiser {
                 d.set_atten_lim(controls.atten_lim_x10.load(Ordering::Relaxed) as f32 / 10.0);
                 d.set_post_filter_beta(controls.pf_beta_x100.load(Ordering::Relaxed) as f32 / 100.0);

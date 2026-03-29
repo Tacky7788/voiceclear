@@ -17,6 +17,7 @@ fn main() {
             commands::set_ai_mode,
             commands::set_df3_params,
             commands::set_bypass,
+            commands::set_enhance,
             commands::set_monitor,
             commands::get_stats,
         ])
