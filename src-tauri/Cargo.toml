@@ -1,0 +1,27 @@
+[package]
+name = "voice-clear"
+version = "0.1.0"
+edition = "2021"
+
+[package.metadata.tauri]
+active = true
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-shell = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+cpal = "0.15"
+ringbuf = "0.4"
+anyhow = "1"
+deep_filter = { path = "../../DeepFilterNet-patched/libDF", features = ["tract"] }
+ndarray = "0.16"
+ort = { version = "2.0.0-rc.12", features = ["copy-dylibs"] }
+rustfft = "6.4.1"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]

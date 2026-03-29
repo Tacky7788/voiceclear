@@ -1,0 +1,26 @@
+{
+  "$schema": "https://raw.githubusercontent.com/nicholasrice/tauri/refs/heads/1.0/packages/tauri-schema-generator/schemas/config.schema.json",
+  "productName": "VoiceClear",
+  "version": "0.1.0",
+  "identifier": "com.voiceclear.app",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:5173",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "VoiceClear",
+        "width": 380,
+        "height": 560,
+        "resizable": false,
+        "decorations": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  }
+}
