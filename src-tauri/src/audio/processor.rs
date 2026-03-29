@@ -234,6 +234,7 @@ pub fn start_processor(
         };
 
         let mut chunk_buf: Vec<f32> = Vec::with_capacity(480);
+        let mut sr_accum: Vec<f32> = Vec::with_capacity(12000);
 
         while controls.running.load(Ordering::Relaxed) {
             let new_preset = controls.preset_index.load(Ordering::Relaxed);
@@ -273,97 +274,67 @@ pub fn start_processor(
             let mut processed = 0;
             let mut in_sum_sq = 0.0f32;
             let mut out_sum_sq = 0.0f32;
+            let mut pending: Vec<f32> = Vec::with_capacity(960);
 
-            match ai_mode {
-                1 if df3_denoiser.is_some() => {
-                    while let Some(sample) = input.try_pop() {
-                        in_sum_sq += sample * sample;
-                        if bypass {
-                            out_sum_sq += sample * sample;
-                            let _ = output.try_push(sample);
-                            if mon_on { if let Ok(mut m) = controls.monitor_producer.lock() { if let Some(ref mut mp) = *m { let _ = mp.try_push(sample); } } }
-                        } else {
-                            let hpf_out = chain.hpf.process(sample);
-                            chunk_buf.push(hpf_out);
+            // Process input → pending buffer
+            let chunk_size = match ai_mode { 1 => 480, 2 => 768, _ => 0 };
+            let ai_denoiser_available = match ai_mode {
+                1 => df3_denoiser.is_some(),
+                2 => gtcrn_denoiser.is_some(),
+                _ => false,
+            };
 
-                            if chunk_buf.len() >= 480 {
-                                match df3_denoiser.as_mut().unwrap().process(&chunk_buf) {
-                                    Ok(denoised) => {
-                                        for s in denoised {
-                                            let out = chain.process_dsp_chain(s);
-                                            out_sum_sq += out * out;
-                                            let _ = output.try_push(out);
-                        if mon_on { if let Ok(mut m) = controls.monitor_producer.lock() { if let Some(ref mut mp) = *m { let _ = mp.try_push(out); } } }
-                                            if mon_on { if let Ok(mut m) = controls.monitor_producer.lock() { if let Some(ref mut mp) = *m { let _ = mp.try_push(out); } } }
-                                        }
-                                    }
-                                    Err(_) => {
-                                        for s in &chunk_buf {
-                                            let out = chain.process_dsp_chain(*s);
-                                            out_sum_sq += out * out;
-                                            let _ = output.try_push(out);
-                        if mon_on { if let Ok(mut m) = controls.monitor_producer.lock() { if let Some(ref mut mp) = *m { let _ = mp.try_push(out); } } }
-                                            if mon_on { if let Ok(mut m) = controls.monitor_producer.lock() { if let Some(ref mut mp) = *m { let _ = mp.try_push(out); } } }
-                                        }
-                                    }
-                                }
-                                chunk_buf.clear();
+            if ai_mode > 0 && ai_denoiser_available {
+                while let Some(sample) = input.try_pop() {
+                    in_sum_sq += sample * sample;
+                    if bypass {
+                        pending.push(sample);
+                    } else {
+                        let hpf_out = chain.hpf.process(sample);
+                        chunk_buf.push(hpf_out);
+                        if chunk_buf.len() >= chunk_size {
+                            let denoised = match ai_mode {
+                                1 => df3_denoiser.as_mut().unwrap().process(&chunk_buf),
+                                2 => gtcrn_denoiser.as_mut().unwrap().process(&chunk_buf),
+                                _ => Ok(chunk_buf.clone()),
+                            };
+                            match denoised {
+                                Ok(d) => { for s in d { pending.push(chain.process_dsp_chain(s)); } }
+                                Err(_) => { for s in &chunk_buf { pending.push(chain.process_dsp_chain(*s)); } }
                             }
+                            chunk_buf.clear();
                         }
-                        processed += 1;
-                        if processed >= 960 { break; }
+                    }
+                    processed += 1;
+                    if processed >= 960 { break; }
+                }
+            } else {
+                while let Some(sample) = input.try_pop() {
+                    in_sum_sq += sample * sample;
+                    let out = if bypass { sample } else { chain.process_sample(sample) };
+                    pending.push(out);
+                    processed += 1;
+                    if processed >= 512 { break; }
+                }
+            }
+
+            // Output: FlashSR or direct
+            if enhance_on && flashsr.is_some() {
+                sr_accum.extend_from_slice(&pending);
+                while sr_accum.len() >= 12000 {
+                    let chunk: Vec<f32> = sr_accum.drain(..12000).collect();
+                    let enhanced = flashsr.as_mut().unwrap().process(&chunk).unwrap_or(chunk);
+                    for s in &enhanced {
+                        out_sum_sq += s * s;
+                        let _ = output.try_push(*s);
+                        if mon_on { if let Ok(mut m) = controls.monitor_producer.lock() { if let Some(ref mut mp) = *m { let _ = mp.try_push(*s); } } }
                     }
                 }
-                2 if gtcrn_denoiser.is_some() => {
-                    while let Some(sample) = input.try_pop() {
-                        in_sum_sq += sample * sample;
-                        if bypass {
-                            out_sum_sq += sample * sample;
-                            let _ = output.try_push(sample);
-                            if mon_on { if let Ok(mut m) = controls.monitor_producer.lock() { if let Some(ref mut mp) = *m { let _ = mp.try_push(sample); } } }
-                        } else {
-                            let hpf_out = chain.hpf.process(sample);
-                            chunk_buf.push(hpf_out);
-
-                            if chunk_buf.len() >= 768 {
-                                match gtcrn_denoiser.as_mut().unwrap().process(&chunk_buf) {
-                                    Ok(denoised) => {
-                                        for s in denoised {
-                                            let out = chain.process_dsp_chain(s);
-                                            out_sum_sq += out * out;
-                                            let _ = output.try_push(out);
-                        if mon_on { if let Ok(mut m) = controls.monitor_producer.lock() { if let Some(ref mut mp) = *m { let _ = mp.try_push(out); } } }
-                                            if mon_on { if let Ok(mut m) = controls.monitor_producer.lock() { if let Some(ref mut mp) = *m { let _ = mp.try_push(out); } } }
-                                        }
-                                    }
-                                    Err(_) => {
-                                        for s in &chunk_buf {
-                                            let out = chain.process_dsp_chain(*s);
-                                            out_sum_sq += out * out;
-                                            let _ = output.try_push(out);
-                        if mon_on { if let Ok(mut m) = controls.monitor_producer.lock() { if let Some(ref mut mp) = *m { let _ = mp.try_push(out); } } }
-                                            if mon_on { if let Ok(mut m) = controls.monitor_producer.lock() { if let Some(ref mut mp) = *m { let _ = mp.try_push(out); } } }
-                                        }
-                                    }
-                                }
-                                chunk_buf.clear();
-                            }
-                        }
-                        processed += 1;
-                        if processed >= 960 { break;
-                        }
-                    }
-                }
-                _ => {
-                    while let Some(sample) = input.try_pop() {
-                        in_sum_sq += sample * sample;
-                        let out = if bypass { sample } else { chain.process_sample(sample) };
-                        out_sum_sq += out * out;
-                        let _ = output.try_push(out);
-                        if mon_on { if let Ok(mut m) = controls.monitor_producer.lock() { if let Some(ref mut mp) = *m { let _ = mp.try_push(out); } } }
-                        processed += 1;
-                        if processed >= 512 { break; }
-                    }
+            } else {
+                for s in &pending {
+                    out_sum_sq += s * s;
+                    let _ = output.try_push(*s);
+                    if mon_on { if let Ok(mut m) = controls.monitor_producer.lock() { if let Some(ref mut mp) = *m { let _ = mp.try_push(*s); } } }
                 }
             }
 

@@ -109,6 +109,7 @@ pub fn start_processing(
     };
     let pb = playback::start_playback(out_device, play_cons).map_err(|e| e.to_string())?;
 
+
     let handle = processor::start_processor(proc_cons, proc_prod, controls);
 
     *guard = Some(ActivePipeline {

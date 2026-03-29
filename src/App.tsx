@@ -7,9 +7,9 @@ import { AIToggle, type AiMode } from './components/AIToggle'
 // Presets: 3 only
 type Preset = 'natural' | 'strong' | 'soft'
 const PRESET_MAP: Record<Preset, { label: string; desc: string; index: number }> = {
-  natural: { label: 'ナチュラル', desc: '雑談・配信向け', index: 0 },
-  strong: { label: 'ストロング', desc: 'ゲーム・キーボード対策', index: 1 },
-  soft: { label: 'ソフト', desc: '歌・ASMR向け', index: 2 },
+  natural: { label: 'バランス', desc: '雑談・配信', index: 0 },
+  strong: { label: 'タイト', desc: 'ゲーム・通話', index: 1 },
+  soft: { label: 'ウォーム', desc: '歌・ASMR', index: 2 },
 }
 
 // Settings persistence
@@ -39,6 +39,7 @@ function App() {
   const [isProcessing, setIsProcessing] = useState(false)
   const [isBypassed, setIsBypassed] = useState(false)
   const [monitoring, setMonitoring] = useState(false)
+  const [enhance, setEnhance] = useState(saved.enhance ?? false)
   const [latencyMs, setLatencyMs] = useState(0)
   const [inputLevel, setInputLevel] = useState(-60)
   const [outputLevel, setOutputLevel] = useState(-60)
@@ -160,7 +161,7 @@ function App() {
           <div className="bg-[var(--color-card)] rounded-xl border border-[var(--color-border)] px-3 py-3">
             <div className="flex justify-between items-baseline mb-2">
               <span className="text-[14px] text-[var(--color-text-dim)] font-semibold">強度</span>
-              <span className="text-[15px] text-[var(--color-text)] font-mono tabular-nums font-bold">{attenLim}dB</span>
+              <span className="text-[14px] text-[var(--color-text)] font-bold">{attenLim <= 15 ? '弱' : attenLim <= 30 ? '中' : '強'}</span>
             </div>
             <input type="range" min={5} max={50} value={attenLim} onChange={e => handleAttenLim(Number(e.target.value))}
               style={{ background: `linear-gradient(to right, var(--color-green) ${((attenLim - 5) / 45) * 100}%, var(--color-border) ${((attenLim - 5) / 45) * 100}%)` }} />
@@ -170,8 +171,9 @@ function App() {
             </div>
           </div>
 
-          {/* Presets */}
+          {/* Presets = EQ/DSP setting */}
           <div className="bg-[var(--color-card)] rounded-xl border border-[var(--color-border)] px-3 py-2.5">
+            <span className="text-[11px] text-[var(--color-text-faint)] font-semibold mb-2 block">声の調整</span>
             <div className="flex gap-1.5">
               {(Object.keys(PRESET_MAP) as Preset[]).map(p => {
                 const sel = preset === p
@@ -189,6 +191,21 @@ function App() {
                 )
               })}
             </div>
+          </div>
+
+          {/* FlashSR toggle */}
+          <div className={cn(
+            'rounded-xl px-3 py-2.5 border flex items-center justify-between',
+            enhance ? 'bg-[var(--color-green-dim)] border-[var(--color-green)]/20' : 'bg-[var(--color-card)] border-[var(--color-border)]'
+          )}>
+            <div>
+              <div className="text-[12px] text-[var(--color-text-dim)] font-semibold">声の超解像</div>
+              <div className="text-[9px] text-[var(--color-text-faint)] mt-0.5">AIで音質をアップグレード</div>
+            </div>
+            <button onClick={() => { const n = !enhance; setEnhance(n); saveSettings({ enhance: n }); invoke('set_enhance', { enabled: n }).catch(() => {}) }}
+              className={cn('relative w-11 h-6 rounded-full shrink-0 cursor-pointer', enhance ? 'bg-[var(--color-green)]' : 'bg-[var(--color-border)]')}>
+              <div className={cn('absolute top-1 left-1 size-4 bg-white rounded-full shadow transition-transform', enhance ? 'translate-x-5' : 'translate-x-0')} />
+            </button>
           </div>
 
           {/* DF3 advanced params (collapsible) */}
@@ -234,7 +251,7 @@ function DeviceRow({ icon: Icon, label, value, items, onChange }: {
       </div>
       <div className="relative">
         <select value={value} onChange={e => onChange(e.target.value)}
-          className="w-full bg-[var(--color-bg)] border border-[var(--color-border)] rounded-lg px-3 py-2 pr-8 text-[13px] text-[var(--color-text)] truncate cursor-pointer outline-none appearance-none">
+          className="w-full bg-[var(--color-bg)] border border-[var(--color-border)] rounded-lg px-3 py-2.5 pr-8 text-[13px] text-[var(--color-text)] truncate cursor-pointer outline-none appearance-none">
           {items.map(d => <option key={d} value={d}>{d}</option>)}
         </select>
         <ChevronDown size={9} className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--color-text-faint)] pointer-events-none" />

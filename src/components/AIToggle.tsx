@@ -30,7 +30,7 @@ export function AIToggle({ mode, onChange }: Props) {
               className={cn(
                 'flex-1 flex flex-col items-center gap-1 py-2.5 rounded-lg cursor-pointer border transition-colors',
                 sel && m.value === 0 ? 'bg-[var(--color-surface-hover)] border-[var(--color-border-active)] text-[var(--color-text)]' :
-                sel ? 'bg-[var(--color-green)] border-[var(--color-green)] text-white shadow-[0_0_12px_var(--color-green-glow)]' :
+                sel ? 'bg-[var(--color-green-dim)] border-[var(--color-green)]/40 text-[var(--color-green)]' :
                 'bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:border-[var(--color-border-active)]'
               )}>
               <Icon size={16} strokeWidth={sel ? 2.2 : 1.5} />
