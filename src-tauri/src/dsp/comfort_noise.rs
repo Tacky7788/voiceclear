@@ -19,7 +19,7 @@ impl ComfortNoise {
 
         Self {
             enabled: false,
-            level: 0.001, // default very quiet (-60dBFS)
+            level: 0.0002, // very quiet (-74dBFS)
             rng_state: 12345,
             lp_z1: 0.0,
             lp_coeff,
