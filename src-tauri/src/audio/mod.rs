@@ -6,3 +6,4 @@ pub mod gtcrn_denoise;
 pub mod playback;
 pub mod processor;
 pub mod ring_buffer;
+pub mod vad;

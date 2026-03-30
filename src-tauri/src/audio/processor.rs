@@ -10,6 +10,7 @@ use ringbuf::traits::{Consumer, Observer, Producer};
 use crate::audio::ai_denoise::AiDenoiser;
 use crate::audio::flashsr::FlashSR;
 use crate::audio::gtcrn_denoise::GtcrnDenoiser;
+use crate::audio::vad::SileroVad;
 use crate::dsp::{
     biquad::BiquadState,
     compressor::CompressorState,
@@ -225,6 +226,18 @@ pub fn start_processor(
             None => None,
         };
 
+        let vad_path = exe_dir.as_ref().and_then(|d| {
+            let candidates = vec![
+                d.join("models").join("silero_vad.onnx"),
+                d.join("..").join("..").join("..").join("models").join("silero_vad.onnx"),
+            ];
+            candidates.into_iter().find(|p| p.exists())
+        });
+        let mut vad: Option<SileroVad> = match &vad_path {
+            Some(p) => SileroVad::new(p.to_str().unwrap()).ok(),
+            None => None,
+        };
+
         let flashsr_path = exe_dir.as_ref().and_then(|d| {
             let candidates = vec![
                 d.join("models").join("flashsr.onnx"),
@@ -325,13 +338,20 @@ pub fn start_processor(
                 }
             }
 
-            // Output: FlashSR or direct
-            // FlashSR disabled — needs proper integration with resampler
+            // VAD: check if speech is present in pending buffer
+            let vad_speech = if let Some(ref mut v) = vad {
+                v.is_speech(&pending)
+            } else {
+                true // no VAD = always pass
+            };
+
+            // Output
             {
                 for s in &pending {
-                    out_sum_sq += s * s;
-                    let _ = output.try_push(*s);
-                    if mon_on { if let Ok(mut m) = controls.monitor_producer.lock() { if let Some(ref mut mp) = *m { let _ = mp.try_push(*s); } } }
+                    let out = if vad_speech { *s } else { *s * 0.05 }; // -26dB when no speech
+                    out_sum_sq += out * out;
+                    let _ = output.try_push(out);
+                    if mon_on { if let Ok(mut m) = controls.monitor_producer.lock() { if let Some(ref mut mp) = *m { let _ = mp.try_push(out); } } }
                 }
             }
 
