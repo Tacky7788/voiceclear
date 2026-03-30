@@ -1,3 +1,4 @@
+pub mod agc;
 pub mod biquad;
 pub mod comfort_noise;
 pub mod compressor;

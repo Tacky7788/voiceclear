@@ -22,10 +22,14 @@ impl AiDenoiser {
         let mut model = df::tract::DfTract::new(df_params, &r_params)?;
         let hop_size = model.hop_size;
 
-        // Warmup: feed 1 second of silence to stabilize internal normalization
-        let silence = vec![0.001f32; hop_size]; // tiny noise, not dead silence
-        for _ in 0..100 { // ~100 frames = ~2 seconds at 48kHz
-            let input = ndarray::Array2::from_shape_vec((1, hop_size), silence.clone()).unwrap();
+        // Warmup: feed noise at speech-like level to stabilize normalization
+        let mut rng: u32 = 42;
+        for _ in 0..200 {
+            let noise: Vec<f32> = (0..hop_size).map(|_| {
+                rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
+                (rng as f32 / u32::MAX as f32) * 0.1 - 0.05 // ~-26dBFS noise
+            }).collect();
+            let input = ndarray::Array2::from_shape_vec((1, hop_size), noise).unwrap();
             let mut output = ndarray::Array2::<f32>::zeros((1, hop_size));
             let _ = model.process(input.view(), output.view_mut());
         }

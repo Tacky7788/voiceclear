@@ -17,6 +17,7 @@ use crate::dsp::{
     deesser::DeesserState,
     exciter::ExciterState,
     gate::GateState,
+    agc::Agc,
     comfort_noise::ComfortNoise,
     transient_duck::TransientDucker,
     limiter::LimiterState,
@@ -253,6 +254,7 @@ pub fn start_processor(
 
         let mut chunk_buf: Vec<f32> = Vec::with_capacity(480);
         let mut sr_accum: Vec<f32> = Vec::with_capacity(12000);
+        let mut agc = Agc::new(SAMPLE_RATE);
 
         while controls.running.load(Ordering::Relaxed) {
             let new_preset = controls.preset_index.load(Ordering::Relaxed);
@@ -307,6 +309,7 @@ pub fn start_processor(
             if ai_mode > 0 && ai_denoiser_available {
                 while let Some(sample) = input.try_pop() {
                     raw_input.push(sample); // save raw for VAD
+                    agc.track_input(sample);
                     in_sum_sq += sample * sample;
                     if bypass {
                         pending.push(sample);
@@ -332,6 +335,7 @@ pub fn start_processor(
             } else {
                 while let Some(sample) = input.try_pop() {
                     raw_input.push(sample); // save raw for VAD
+                    agc.track_input(sample);
                     in_sum_sq += sample * sample;
                     let out = if bypass { sample } else { chain.process_sample(sample) };
                     pending.push(out);
@@ -351,7 +355,8 @@ pub fn start_processor(
 
             {
                 for s in &pending {
-                    let out = if vad_speech { *s } else { *s * 0.25 }; // -12dB when no speech
+                    let v = if vad_speech { *s } else { *s * 0.25 };
+                    let out = agc.process(v); // AGC: match output level to input
                     out_sum_sq += out * out;
                     let _ = output.try_push(out);
                     if mon_on { if let Ok(mut m) = controls.monitor_producer.lock() { if let Some(ref mut mp) = *m { let _ = mp.try_push(out); } } }
