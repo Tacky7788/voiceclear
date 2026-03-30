@@ -49,7 +49,7 @@ impl GtcrnDenoiser {
             .map(|i| (PI * i as f32 / FFT_SIZE as f32).sin().sqrt())
             .collect();
 
-        Ok(Self {
+        let mut s = Self {
             session,
             conv_cache: vec![0.0f32; CONV_CACHE_SIZE],
             tra_cache: vec![0.0f32; TRA_CACHE_SIZE],
@@ -60,7 +60,13 @@ impl GtcrnDenoiser {
             prev_input: vec![0.0f32; HOP_SIZE],
             overlap_buf: vec![0.0f32; FFT_SIZE],
             input_buf_16k: Vec::with_capacity(FFT_SIZE * 2),
-        })
+        };
+
+        // Warmup: feed silence to stabilize internal state
+        let warmup = vec![0.001f32; 768 * 10]; // ~160ms at 48kHz
+        let _ = s.process(&warmup);
+
+        Ok(s)
     }
 
     fn downsample(samples_48k: &[f32]) -> Vec<f32> {
