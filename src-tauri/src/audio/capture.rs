@@ -52,7 +52,7 @@ pub fn start_capture(device_name: Option<&str>, producer: RbProducer) -> Result<
         move |data: &[f32], _: &_| {
             if let Ok(mut p) = prod_clone.lock() {
                 for &sample in data {
-                    let _ = p.try_push(sample);
+                    let _ = p.try_push(sample.clamp(-1.0, 1.0));
                 }
             }
         },
@@ -87,12 +87,13 @@ pub fn start_capture(device_name: Option<&str>, producer: RbProducer) -> Result<
                     if let Ok(mut p) = prod_clone2.lock() {
                         if channels == 1 {
                             for &sample in data {
+                                let sample = sample.clamp(-1.0, 1.0); // prevent input clipping
                                 let _ = p.try_push(sample);
                             }
                         } else {
                             // Stereo -> Mono: average L and R channels
                             for chunk in data.chunks(channels) {
-                                let mono = chunk.iter().sum::<f32>() / channels as f32;
+                                let mono = (chunk.iter().sum::<f32>() / channels as f32).clamp(-1.0, 1.0);
                                 let _ = p.try_push(mono);
                             }
                         }
