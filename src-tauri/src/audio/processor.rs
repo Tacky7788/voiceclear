@@ -147,7 +147,6 @@ impl DspChain {
         let gate_open = self.gate.is_open;
         v *= gate_gain;
         v = self.comfort_noise.process_sample(v, gate_open);
-        v *= 0.5; // -6dB headroom before EQ/processing
         v = self.eq_low.process(v);
         v = self.eq_mid.process(v);
         v = self.eq_high.process(v);
@@ -155,9 +154,8 @@ impl DspChain {
         let comp_gain = self.comp.compute_gain(v.abs());
         v *= comp_gain;
         v = self.exciter.process_sample(v);
-        v *= 2.0; // restore +6dB
         v = self.limiter.process_sample(v);
-        v
+        v.clamp(-0.99, 0.99)
     }
 
     fn process_sample(&mut self, input: f32) -> f32 {
@@ -333,8 +331,9 @@ pub fn start_processor(
                     let chunk: Vec<f32> = sr_accum.drain(..12000).collect();
                     let enhanced = flashsr.as_mut().unwrap().process(&chunk).unwrap_or(chunk);
                     for s in &enhanced {
-                        out_sum_sq += s * s;
-                        let _ = output.try_push(*s);
+                        let clamped = s.clamp(-0.99, 0.99);
+                        out_sum_sq += clamped * clamped;
+                        let _ = output.try_push(clamped);
                         if mon_on { if let Ok(mut m) = controls.monitor_producer.lock() { if let Some(ref mut mp) = *m { let _ = mp.try_push(*s); } } }
                     }
                 }
