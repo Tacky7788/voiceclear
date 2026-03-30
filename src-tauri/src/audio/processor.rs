@@ -155,12 +155,11 @@ impl DspChain {
         v *= comp_gain;
         v = self.exciter.process_sample(v);
         v = self.limiter.process_sample(v);
-        v.clamp(-0.99, 0.99)
+        v
     }
 
     fn process_sample(&mut self, input: f32) -> f32 {
-        let trimmed = input * 0.5; // -6dB input trim to prevent internal clipping
-        let hpf_out = self.hpf.process(trimmed);
+        let hpf_out = self.hpf.process(input);
         self.process_dsp_chain(hpf_out)
     }
 }
@@ -293,7 +292,7 @@ pub fn start_processor(
 
             if ai_mode > 0 && ai_denoiser_available {
                 while let Some(sample) = input.try_pop() {
-                    let sample = sample * 0.5; // -6dB input trim
+                    let sample = sample;
                     in_sum_sq += sample * sample;
                     if bypass {
                         pending.push(sample);
