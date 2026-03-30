@@ -18,6 +18,7 @@ deep_filter = { path = "../../DeepFilterNet-patched/libDF", features = ["tract"]
 ndarray = "0.16"
 ort = { version = "2.0.0-rc.12", features = ["copy-dylibs"] }
 rustfft = "6.4.1"
+rubato = "1.0.1"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

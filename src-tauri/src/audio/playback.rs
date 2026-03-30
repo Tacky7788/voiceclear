@@ -1,7 +1,7 @@
 use anyhow::{anyhow, Result};
 use cpal::{
     traits::{DeviceTrait, HostTrait, StreamTrait},
-    Device, Stream, StreamConfig,
+    Device, Stream,
 };
 use ringbuf::traits::Consumer;
 
@@ -33,40 +33,48 @@ pub fn find_cable_device() -> Result<Device> {
 
 pub fn start_playback(device: Device, consumer: RbConsumer) -> Result<PlaybackStream> {
     let default_config = device.default_output_config()?;
-    let default_sr = default_config.sample_rate().0;
-    let default_ch = default_config.channels() as usize;
+    let device_sr = default_config.sample_rate().0;
+    let channels = default_config.channels() as usize;
 
-    // Use device default format — but handle high channel counts properly
-    let sr = default_sr;
-    let channels = default_ch;
+    eprintln!("[playback] Device: sr={}, ch={}", device_sr, channels);
 
-    let config = StreamConfig {
-        channels: channels as u16,
-        sample_rate: cpal::SampleRate(sr),
-        buffer_size: cpal::BufferSize::Default,
-    };
+    // Internal app runs at 48kHz
+    const APP_SR: u32 = 48000;
+    let ratio = device_sr as f64 / APP_SR as f64; // e.g. 96000/48000 = 2.0
 
-    eprintln!("[playback] Using: sr={}, ch={} (device default: sr={}, ch={})", sr, channels, default_sr, default_ch);
-
-    // If device runs at 96kHz but our data is 48kHz, duplicate each sample
-    let upsample = if sr == 96000 { 2 } else { 1 };
-
+    let config = default_config.config();
     let mut cons = consumer;
+
+    // Linear interpolation resampler state
+    let mut resample_pos: f64 = 0.0;
+    let mut prev_sample: f32 = 0.0;
+    let mut curr_sample: f32 = 0.0;
+    let mut need_next = true;
+
     let stream = device.build_output_stream(
         &config,
         move |data: &mut [f32], _: &_| {
-            // frames = total_samples / channels
-            // each frame, pop 1 mono sample (every `upsample` frames)
-            let mut frame_count = 0;
-            let mut current_sample = 0.0f32;
             for chunk in data.chunks_mut(channels) {
-                if frame_count % upsample == 0 {
-                    current_sample = cons.try_pop().unwrap_or(0.0);
+                // Linear interpolation resampler
+                if need_next {
+                    prev_sample = curr_sample;
+                    curr_sample = cons.try_pop().unwrap_or(prev_sample);
+                    need_next = false;
                 }
+
+                let frac = resample_pos.fract() as f32;
+                let out = prev_sample * (1.0 - frac) + curr_sample * frac;
+
+                // Write to all channels
                 for ch in chunk.iter_mut() {
-                    *ch = current_sample;
+                    *ch = out;
                 }
-                frame_count += 1;
+
+                resample_pos += 1.0 / ratio;
+                if resample_pos >= 1.0 {
+                    resample_pos -= 1.0;
+                    need_next = true;
+                }
             }
         },
         |err| eprintln!("[playback] error: {}", err),
