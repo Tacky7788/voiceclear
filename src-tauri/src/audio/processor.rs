@@ -294,6 +294,7 @@ pub fn start_processor(
             let mut in_sum_sq = 0.0f32;
             let mut out_sum_sq = 0.0f32;
             let mut pending: Vec<f32> = Vec::with_capacity(960);
+            let mut raw_input: Vec<f32> = Vec::with_capacity(4800); // for VAD
 
             // Process input → pending buffer
             let chunk_size = match ai_mode { 1 => 480, 2 => 768, _ => 0 };
@@ -305,7 +306,7 @@ pub fn start_processor(
 
             if ai_mode > 0 && ai_denoiser_available {
                 while let Some(sample) = input.try_pop() {
-                    let sample = sample;
+                    raw_input.push(sample); // save raw for VAD
                     in_sum_sq += sample * sample;
                     if bypass {
                         pending.push(sample);
@@ -330,6 +331,7 @@ pub fn start_processor(
                 }
             } else {
                 while let Some(sample) = input.try_pop() {
+                    raw_input.push(sample); // save raw for VAD
                     in_sum_sq += sample * sample;
                     let out = if bypass { sample } else { chain.process_sample(sample) };
                     pending.push(out);
@@ -338,17 +340,18 @@ pub fn start_processor(
                 }
             }
 
-            // VAD: check if speech is present in pending buffer
-            let vad_speech = if let Some(ref mut v) = vad {
-                v.is_speech(&pending)
+            // VAD on raw input (before AI processing)
+            let vad_speech = if bypass || raw_input.is_empty() {
+                true
+            } else if let Some(ref mut v) = vad {
+                v.is_speech(&raw_input)
             } else {
-                true // no VAD = always pass
+                true
             };
 
-            // Output
             {
                 for s in &pending {
-                    let out = if vad_speech { *s } else { *s * 0.05 }; // -26dB when no speech
+                    let out = if vad_speech { *s } else { *s * 0.25 }; // -12dB when no speech
                     out_sum_sq += out * out;
                     let _ = output.try_push(out);
                     if mon_on { if let Ok(mut m) = controls.monitor_producer.lock() { if let Some(ref mut mp) = *m { let _ = mp.try_push(out); } } }

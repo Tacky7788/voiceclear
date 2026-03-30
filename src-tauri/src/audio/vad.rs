@@ -37,7 +37,7 @@ impl SileroVad {
             c: vec![0.0f32; 2 * 1 * 64],
             input_buf: Vec::with_capacity(VAD_CHUNK * 2),
             speech_prob: 0.0,
-            threshold: 0.5,
+            threshold: 0.15,
         })
     }
 
