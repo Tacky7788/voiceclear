@@ -38,42 +38,41 @@ pub fn start_playback(device: Device, consumer: RbConsumer) -> Result<PlaybackSt
 
     eprintln!("[playback] Device: sr={}, ch={}", device_sr, channels);
 
-    // Internal app runs at 48kHz
-    const APP_SR: u32 = 48000;
-    let ratio = device_sr as f64 / APP_SR as f64; // e.g. 96000/48000 = 2.0
+    const APP_SR: f64 = 48000.0;
+    let ratio = device_sr as f64 / APP_SR; // e.g. 2.0 for 96kHz
 
     let config = default_config.config();
     let mut cons = consumer;
 
-    // Linear interpolation resampler state
-    let mut resample_pos: f64 = 0.0;
-    let mut prev_sample: f32 = 0.0;
-    let mut curr_sample: f32 = 0.0;
-    let mut need_next = true;
+    // Linear interpolation resampler (Codex-reviewed)
+    // Uses curr + next pair, interpolating curr..next at frac
+    let mut curr: f32 = 0.0;
+    let mut next: f32 = 0.0;
+    let mut phase: f64 = 0.0;
+    let mut initialized = false;
 
     let stream = device.build_output_stream(
         &config,
         move |data: &mut [f32], _: &_| {
+            if !initialized {
+                curr = cons.try_pop().unwrap_or(0.0);
+                next = cons.try_pop().unwrap_or(curr);
+                initialized = true;
+            }
+
             for chunk in data.chunks_mut(channels) {
-                // Linear interpolation resampler
-                if need_next {
-                    prev_sample = curr_sample;
-                    curr_sample = cons.try_pop().unwrap_or(prev_sample);
-                    need_next = false;
-                }
+                let frac = phase.fract() as f32;
+                let out = curr * (1.0 - frac) + next * frac;
 
-                let frac = resample_pos.fract() as f32;
-                let out = prev_sample * (1.0 - frac) + curr_sample * frac;
-
-                // Write to all channels
                 for ch in chunk.iter_mut() {
                     *ch = out;
                 }
 
-                resample_pos += 1.0 / ratio;
-                if resample_pos >= 1.0 {
-                    resample_pos -= 1.0;
-                    need_next = true;
+                phase += 1.0 / ratio;
+                while phase >= 1.0 {
+                    phase -= 1.0;
+                    curr = next;
+                    next = cons.try_pop().unwrap_or(curr);
                 }
             }
         },
