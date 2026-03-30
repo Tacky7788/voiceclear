@@ -270,8 +270,8 @@ pub fn start_processor(
 
             // Overrun: discard oldest samples to stay low-latency.
             let input_len = input.occupied_len();
-            if input_len > 2400 {
-                let discard = input_len - 2400;
+            if input_len > 24000 {
+                let discard = input_len - 24000;
                 for _ in 0..discard {
                     let _ = input.try_pop();
                 }
@@ -336,7 +336,7 @@ pub fn start_processor(
                         let clamped = s.clamp(-0.99, 0.99);
                         out_sum_sq += clamped * clamped;
                         let _ = output.try_push(clamped);
-                        if mon_on { if let Ok(mut m) = controls.monitor_producer.lock() { if let Some(ref mut mp) = *m { let _ = mp.try_push(*s); } } }
+                        if mon_on { if let Ok(mut m) = controls.monitor_producer.lock() { if let Some(ref mut mp) = *m { let _ = mp.try_push(clamped); } } }
                     }
                 }
             } else {

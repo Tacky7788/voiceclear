@@ -15,7 +15,7 @@ use crate::audio::{
     ring_buffer::{make_ring_buffer, RbProducer},
 };
 
-const RING_BUFFER_SIZE: usize = 4800;
+const RING_BUFFER_SIZE: usize = 48000; // 1 second buffer at 48kHz
 
 pub(crate) struct ActivePipeline {
     _capture: CaptureStream,
