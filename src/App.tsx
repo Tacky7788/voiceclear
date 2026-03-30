@@ -39,7 +39,6 @@ function App() {
   const [isProcessing, setIsProcessing] = useState(false)
   const [isBypassed, setIsBypassed] = useState(false)
   const [monitoring, setMonitoring] = useState(false)
-  const [enhance, setEnhance] = useState(saved.enhance ?? false)
   const [comfortNoise, setComfortNoise] = useState(saved.comfortNoise ?? false)
   const [calibrating, setCalibrating] = useState(false)
   const [calibDuration, setCalibDuration] = useState(15)
