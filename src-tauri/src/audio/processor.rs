@@ -314,7 +314,7 @@ pub fn start_processor(
                         }
                     }
                     processed += 1;
-                    if processed >= 960 { break; }
+                    if processed >= 4800 { break; }
                 }
             } else {
                 while let Some(sample) = input.try_pop() {
@@ -322,7 +322,7 @@ pub fn start_processor(
                     let out = if bypass { sample } else { chain.process_sample(sample) };
                     pending.push(out);
                     processed += 1;
-                    if processed >= 512 { break; }
+                    if processed >= 4800 { break; }
                 }
             }
 

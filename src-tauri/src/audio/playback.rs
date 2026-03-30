@@ -32,58 +32,47 @@ pub fn find_cable_device() -> Result<Device> {
 }
 
 pub fn start_playback(device: Device, consumer: RbConsumer) -> Result<PlaybackStream> {
-    let preferred_config = StreamConfig {
-        channels: 1,
-        sample_rate: cpal::SampleRate(48000),
-        buffer_size: cpal::BufferSize::Fixed(480),
+    let default_config = device.default_output_config()?;
+    let default_sr = default_config.sample_rate().0;
+    let default_ch = default_config.channels() as usize;
+
+    // Use device default format — but handle high channel counts properly
+    let sr = default_sr;
+    let channels = default_ch;
+
+    let config = StreamConfig {
+        channels: channels as u16,
+        sample_rate: cpal::SampleRate(sr),
+        buffer_size: cpal::BufferSize::Default,
     };
 
-    // Check preferred
-    let use_preferred = device.build_output_stream(
-        &preferred_config,
-        |_: &mut [f32], _: &_| {},
-        |_| {},
-        None,
-    ).is_ok();
+    eprintln!("[playback] Using: sr={}, ch={} (device default: sr={}, ch={})", sr, channels, default_sr, default_ch);
 
-    if use_preferred {
-        let mut cons = consumer;
-        let stream = device.build_output_stream(
-            &preferred_config,
-            move |data: &mut [f32], _: &_| {
-                for sample in data.iter_mut() {
-                    *sample = cons.try_pop().unwrap_or(0.0);
+    // If device runs at 96kHz but our data is 48kHz, duplicate each sample
+    let upsample = if sr == 96000 { 2 } else { 1 };
+
+    let mut cons = consumer;
+    let stream = device.build_output_stream(
+        &config,
+        move |data: &mut [f32], _: &_| {
+            // frames = total_samples / channels
+            // each frame, pop 1 mono sample (every `upsample` frames)
+            let mut frame_count = 0;
+            let mut current_sample = 0.0f32;
+            for chunk in data.chunks_mut(channels) {
+                if frame_count % upsample == 0 {
+                    current_sample = cons.try_pop().unwrap_or(0.0);
                 }
-            },
-            |err| eprintln!("[playback] error: {}", err),
-            None,
-        )?;
-        stream.play()?;
-        Ok(PlaybackStream { _stream: stream })
-    } else {
-        let default_config = device.default_output_config()?;
-        let channels = default_config.channels() as usize;
-        let mut cons = consumer;
-        let stream = device.build_output_stream(
-            &default_config.config(),
-            move |data: &mut [f32], _: &_| {
-                if channels == 1 {
-                    for sample in data.iter_mut() {
-                        *sample = cons.try_pop().unwrap_or(0.0);
-                    }
-                } else {
-                    for chunk in data.chunks_mut(channels) {
-                        let mono = cons.try_pop().unwrap_or(0.0);
-                        for ch in chunk.iter_mut() {
-                            *ch = mono;
-                        }
-                    }
+                for ch in chunk.iter_mut() {
+                    *ch = current_sample;
                 }
-            },
-            |err| eprintln!("[playback] fallback error: {}", err),
-            None,
-        )?;
-        stream.play()?;
-        Ok(PlaybackStream { _stream: stream })
-    }
+                frame_count += 1;
+            }
+        },
+        |err| eprintln!("[playback] error: {}", err),
+        None,
+    )?;
+
+    stream.play()?;
+    Ok(PlaybackStream { _stream: stream })
 }
