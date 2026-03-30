@@ -326,19 +326,8 @@ pub fn start_processor(
             }
 
             // Output: FlashSR or direct
-            if enhance_on && flashsr.is_some() {
-                sr_accum.extend_from_slice(&pending);
-                while sr_accum.len() >= 12000 {
-                    let chunk: Vec<f32> = sr_accum.drain(..12000).collect();
-                    let enhanced = flashsr.as_mut().unwrap().process(&chunk).unwrap_or(chunk);
-                    for s in &enhanced {
-                        let clamped = s.clamp(-0.99, 0.99);
-                        out_sum_sq += clamped * clamped;
-                        let _ = output.try_push(clamped);
-                        if mon_on { if let Ok(mut m) = controls.monitor_producer.lock() { if let Some(ref mut mp) = *m { let _ = mp.try_push(clamped); } } }
-                    }
-                }
-            } else {
+            // FlashSR disabled — needs proper integration with resampler
+            {
                 for s in &pending {
                     out_sum_sq += s * s;
                     let _ = output.try_push(*s);

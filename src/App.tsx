@@ -197,20 +197,7 @@ function App() {
             </div>
           </div>
 
-          {/* FlashSR toggle */}
-          <div className={cn(
-            'rounded-xl px-3 py-2.5 border flex items-center justify-between',
-            enhance ? 'bg-[var(--color-green-dim)] border-[var(--color-green)]/20' : 'bg-[var(--color-card)] border-[var(--color-border)]'
-          )}>
-            <div>
-              <div className="text-[12px] text-[var(--color-text-dim)] font-semibold">声の超解像</div>
-              <div className="text-[9px] text-[var(--color-text-faint)] mt-0.5">AIで音質をアップグレード</div>
-            </div>
-            <button onClick={() => { const n = !enhance; setEnhance(n); saveSettings({ enhance: n }); invoke('set_enhance', { enabled: n }).catch(() => {}) }}
-              className={cn('relative w-11 h-6 rounded-full shrink-0 cursor-pointer', enhance ? 'bg-[var(--color-green)]' : 'bg-[var(--color-border)]')}>
-              <div className={cn('absolute top-1 left-1 size-4 bg-white rounded-full shadow transition-transform', enhance ? 'translate-x-5' : 'translate-x-0')} />
-            </button>
-          </div>
+          {/* FlashSR disabled — needs proper resampler integration */}
 
           {/* Comfort Noise toggle */}
           <div className={cn(
