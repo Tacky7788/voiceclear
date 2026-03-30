@@ -163,7 +163,7 @@ function App() {
           <div className="bg-[var(--color-card)] rounded-xl border border-[var(--color-border)] px-3 py-3">
             <div className="flex justify-between items-baseline mb-2">
               <span className="text-[14px] text-[var(--color-text-dim)] font-semibold">強度</span>
-              <span className="text-[14px] text-[var(--color-text)] font-bold">{attenLim <= 15 ? '弱' : attenLim <= 30 ? '中' : '強'}</span>
+              <span className="text-[14px] text-[var(--color-text)] font-mono tabular-nums font-bold">{attenLim}dB</span>
             </div>
             <input type="range" min={5} max={50} value={attenLim} onChange={e => handleAttenLim(Number(e.target.value))}
               style={{ background: `linear-gradient(to right, var(--color-green) ${((attenLim - 5) / 45) * 100}%, var(--color-border) ${((attenLim - 5) / 45) * 100}%)` }} />
