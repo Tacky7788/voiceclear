@@ -182,7 +182,8 @@ pub struct ProcessorControls {
     pub max_df_thresh_x10: Arc<AtomicI32>,  // max_db_df_thresh * 10
     pub enhance_enabled: Arc<AtomicBool>,
     pub comfort_noise_enabled: Arc<AtomicBool>,
-    pub output_gain_x10: Arc<AtomicI32>, // output gain * 10 (e.g. 10 = 1.0x, 15 = 1.5x)
+    pub output_gain_x10: Arc<AtomicI32>,
+    pub calibration: Arc<Mutex<Option<crate::audio::calibration::CalibrationProfile>>>,
     pub monitor_enabled: Arc<AtomicBool>,
     pub monitor_producer: Arc<Mutex<Option<super::ring_buffer::RbProducer>>>,
 }
@@ -281,6 +282,20 @@ pub fn start_processor(
                 current_intensity = new_intensity;
                 let idx = (current_preset as usize).min(PRESETS.len() - 1);
                 chain.apply_preset(&PRESETS[idx], current_intensity);
+            }
+
+            // Apply calibration profile if available
+            if let Ok(cal) = controls.calibration.lock() {
+                if let Some(ref profile) = *cal {
+                    let sr = SAMPLE_RATE as f64;
+                    chain.hpf.update_highpass(profile.hpf_cutoff as f64, 0.707, sr);
+                    chain.gate.open_threshold_db = profile.gate_threshold;
+                    chain.gate.close_threshold_db = profile.gate_threshold - 6.0;
+                    chain.comp.threshold_db = profile.comp_threshold;
+                    chain.deesser.threshold_db = profile.deesser_threshold;
+                    chain.eq_low.update_lowshelf(250.0, profile.eq_low_gain as f64, 1.0, sr);
+                    chain.eq_high.update_highshelf(10000.0, profile.eq_high_gain as f64, 0.7, sr);
+                }
             }
 
             // Overrun: discard oldest samples to stay low-latency.

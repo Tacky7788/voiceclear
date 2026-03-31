@@ -75,7 +75,8 @@ pub fn start_processing(
     let max_df_thresh_x10 = Arc::new(AtomicI32::new(200));  // 20.0
     let enhance_enabled = Arc::new(AtomicBool::new(false));
     let comfort_noise_enabled = Arc::new(AtomicBool::new(false));
-    let output_gain_x10 = Arc::new(AtomicI32::new(10)); // 1.0x default
+    let output_gain_x10 = Arc::new(AtomicI32::new(10));
+    let calibration: Arc<std::sync::Mutex<Option<crate::audio::calibration::CalibrationProfile>>> = Arc::new(std::sync::Mutex::new(None));
     let monitor_enabled = Arc::new(AtomicBool::new(false));
     let monitor_producer: Arc<std::sync::Mutex<Option<RbProducer>>> = Arc::new(std::sync::Mutex::new(None));
 
@@ -96,6 +97,7 @@ pub fn start_processing(
         enhance_enabled: Arc::clone(&enhance_enabled),
         comfort_noise_enabled: Arc::clone(&comfort_noise_enabled),
         output_gain_x10: Arc::clone(&output_gain_x10),
+        calibration: Arc::clone(&calibration),
         monitor_enabled: Arc::clone(&monitor_enabled),
         monitor_producer: Arc::clone(&monitor_producer),
     };
@@ -138,6 +140,7 @@ pub fn start_processing(
             enhance_enabled,
             comfort_noise_enabled,
             output_gain_x10,
+            calibration,
             monitor_enabled,
             monitor_producer,
         },
@@ -266,7 +269,7 @@ pub fn set_monitor(state: State<AudioPipelineState>, enabled: bool) -> Result<()
 
 /// Calibrate voice: record for `duration_secs`, analyze, return profile
 #[tauri::command]
-pub fn calibrate_voice(duration_secs: u32) -> Result<crate::audio::calibration::CalibrationProfile, String> {
+pub fn calibrate_voice(state: State<AudioPipelineState>, duration_secs: u32) -> Result<crate::audio::calibration::CalibrationProfile, String> {
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     use std::sync::{Arc, Mutex as StdMutex};
 
@@ -300,7 +303,15 @@ pub fn calibrate_voice(duration_secs: u32) -> Result<crate::audio::calibration::
     drop(stream);
 
     let data = samples.lock().unwrap().clone();
-    crate::audio::calibration::analyze_voice(&data).map_err(|e| e.to_string())
+    let profile = crate::audio::calibration::analyze_voice(&data).map_err(|e| e.to_string())?;
+
+    // Apply calibration to processor
+    let guard = state.0.lock().unwrap();
+    if let Some(pipeline) = &*guard {
+        *pipeline.controls.calibration.lock().unwrap() = Some(profile.clone());
+    }
+
+    Ok(profile)
 }
 
 #[derive(serde::Serialize)]
