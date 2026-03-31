@@ -17,6 +17,7 @@ fn main() {
             commands::set_ai_mode,
             commands::set_df3_params,
             commands::set_bypass,
+            commands::set_output_gain,
             commands::set_comfort_noise,
             commands::set_enhance,
             commands::set_monitor,

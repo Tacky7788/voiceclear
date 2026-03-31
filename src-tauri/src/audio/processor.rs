@@ -182,6 +182,7 @@ pub struct ProcessorControls {
     pub max_df_thresh_x10: Arc<AtomicI32>,  // max_db_df_thresh * 10
     pub enhance_enabled: Arc<AtomicBool>,
     pub comfort_noise_enabled: Arc<AtomicBool>,
+    pub output_gain_x10: Arc<AtomicI32>, // output gain * 10 (e.g. 10 = 1.0x, 15 = 1.5x)
     pub monitor_enabled: Arc<AtomicBool>,
     pub monitor_producer: Arc<Mutex<Option<super::ring_buffer::RbProducer>>>,
 }
@@ -353,10 +354,11 @@ pub fn start_processor(
                 true
             };
 
+            let output_gain = controls.output_gain_x10.load(Ordering::Relaxed) as f32 / 10.0;
             {
                 for s in &pending {
                     let v = if vad_speech { *s } else { *s * 0.25 };
-                    let out = agc.process(v); // AGC: match output level to input
+                    let out = agc.process(v) * output_gain; // AGC + manual gain
                     out_sum_sq += out * out;
                     let _ = output.try_push(out);
                     if mon_on { if let Ok(mut m) = controls.monitor_producer.lock() { if let Some(ref mut mp) = *m { let _ = mp.try_push(out); } } }

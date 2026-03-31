@@ -46,6 +46,7 @@ function App() {
   const [inputLevel, setInputLevel] = useState(-60)
   const [outputLevel, setOutputLevel] = useState(-60)
   const [showDf3, setShowDf3] = useState(false)
+  const [outputGain, setOutputGain] = useState(saved.outputGain ?? 10)
   const [attenLim, setAttenLim] = useState(saved.attenLim ?? 25)
   const [pfValue, setPfValue] = useState(saved.pfValue ?? 2)
   const [minThresh, setMinThresh] = useState(-10)
@@ -170,6 +171,21 @@ function App() {
             <div className="flex justify-between mt-1">
               <span className="text-[9px] text-[var(--color-text-faint)]">自然</span>
               <span className="text-[9px] text-[var(--color-text-faint)]">除去優先</span>
+            </div>
+          </div>
+
+          {/* Output gain */}
+          <div className="bg-[var(--color-card)] rounded-xl border border-[var(--color-border)] px-3 py-3">
+            <div className="flex justify-between items-baseline mb-2">
+              <span className="text-[14px] text-[var(--color-text-dim)] font-semibold">出力音量</span>
+              <span className="text-[14px] text-[var(--color-text)] font-mono tabular-nums font-bold">{outputGain > 10 ? '+' : ''}{Math.round((outputGain / 10 - 1) * 100)}%</span>
+            </div>
+            <input type="range" min={5} max={20} value={outputGain}
+              onChange={e => { const v = Number(e.target.value); setOutputGain(v); saveSettings({ outputGain: v }); invoke('set_output_gain', { value: v }).catch(() => {}) }}
+              style={{ background: `linear-gradient(to right, var(--color-green) ${((outputGain - 5) / 15) * 100}%, var(--color-border) ${((outputGain - 5) / 15) * 100}%)` }} />
+            <div className="flex justify-between mt-1">
+              <span className="text-[9px] text-[var(--color-text-faint)]">-50%</span>
+              <span className="text-[9px] text-[var(--color-text-faint)]">+100%</span>
             </div>
           </div>
 

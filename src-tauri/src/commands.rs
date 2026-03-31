@@ -75,6 +75,7 @@ pub fn start_processing(
     let max_df_thresh_x10 = Arc::new(AtomicI32::new(200));  // 20.0
     let enhance_enabled = Arc::new(AtomicBool::new(false));
     let comfort_noise_enabled = Arc::new(AtomicBool::new(false));
+    let output_gain_x10 = Arc::new(AtomicI32::new(10)); // 1.0x default
     let monitor_enabled = Arc::new(AtomicBool::new(false));
     let monitor_producer: Arc<std::sync::Mutex<Option<RbProducer>>> = Arc::new(std::sync::Mutex::new(None));
 
@@ -94,6 +95,7 @@ pub fn start_processing(
         max_df_thresh_x10: Arc::clone(&max_df_thresh_x10),
         enhance_enabled: Arc::clone(&enhance_enabled),
         comfort_noise_enabled: Arc::clone(&comfort_noise_enabled),
+        output_gain_x10: Arc::clone(&output_gain_x10),
         monitor_enabled: Arc::clone(&monitor_enabled),
         monitor_producer: Arc::clone(&monitor_producer),
     };
@@ -135,6 +137,7 @@ pub fn start_processing(
             max_df_thresh_x10,
             enhance_enabled,
             comfort_noise_enabled,
+            output_gain_x10,
             monitor_enabled,
             monitor_producer,
         },
@@ -207,6 +210,15 @@ pub fn set_df3_params(
         pipeline.controls.min_db_thresh_x10.store(min_thresh, Ordering::Relaxed);
         pipeline.controls.max_erb_thresh_x10.store(max_erb, Ordering::Relaxed);
         pipeline.controls.max_df_thresh_x10.store(max_df, Ordering::Relaxed);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn set_output_gain(state: State<AudioPipelineState>, value: i32) -> Result<(), String> {
+    let guard = state.0.lock().unwrap();
+    if let Some(pipeline) = &*guard {
+        pipeline.controls.output_gain_x10.store(value, Ordering::Relaxed);
     }
     Ok(())
 }
