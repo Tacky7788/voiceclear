@@ -1,78 +1,64 @@
 # VoiceClear
 
-**馬鹿でも簡単にいい声になる** - 配信者向けAI音声強化アプリ
+AI-powered real-time voice enhancement for streamers.
 
-プリセットを選ぶだけで、安いUSBマイクでもプロっぽい声に。GPU不要、リアルタイム処理。
+**ノイズ除去 + 声質改善 + ワンクリック。RTX不要。**
 
-## 特徴
+## Features
 
-- **ワンクリック声質補正** - プリセット選ぶだけ（雑談/ゲーム/歌/ASMR/会議）
-- **GPU不要** - CPU処理のみ。RTXグラボ不要
-- **全アプリ対応** - OBS、Discord、Zoom、ゲーム内VC全部で使える
-- **リアルタイム** - 遅延約50ms。配信に十分
-- **AI対応予定** - v0.2でAIノイズ除去+残響除去を追加
+- **AI Noise Reduction** — DeepFilterNet3 (高品質) / GTCRN (軽量・キーボード音に強い) 切替
+- **Pro Broadcast DSP Chain** — EQ, Compressor, De-esser, Gate/Expander, Exciter, Limiter
+- **Voice Calibration** — 15秒の録音で声を分析し、DSPを自動最適化
+- **Silero VAD** — AIで「今声が出てるか」を判定。スマートなゲーティング
+- **AGC** — 入出力音量の自動マッチング
+- **Transient Ducker** — キーボード打鍵音のパルスノイズを検出・抑制
+- **Monitor** — 処理後の音声をリアルタイムでヘッドホンで確認
+- **Auto-start** — アプリ起動と同時に処理開始
 
-## 仕組み
+## How it works
 
 ```
 マイク → VoiceClear → VB-CABLE → OBS/Discord/Zoom
 ```
 
-VoiceClearが声をリアルタイムで補正して、VB-CABLEの仮想マイクに出力します。
+VB-CABLE（無料の仮想オーディオデバイス）を経由して、すべてのアプリで使えます。
 
-### DSP処理チェーン
-1. **HPF** (80Hz) - ポップノイズ除去
-2. **3バンドEQ** - 声の帯域バランス調整
-3. **エキスパンダー** - 無音時のノイズを自然に減衰
-4. **コンプレッサー** - 音量差を均一化
-5. **デエッサー** - サ行のシャリシャリを抑制（高域のみ）
-6. **リミッター** - 1.5ms先読みで絶対に音割れしない
+## Requirements
 
-## セットアップ
-
-### 必要なもの
 - Windows 10/11
 - [VB-CABLE](https://vb-audio.com/Cable/) (無料)
+- CPU only（GPU不要）
 
-### 手順
-1. [VB-CABLE](https://vb-audio.com/Cable/) をインストール
-2. VoiceClear を起動
-3. 入力マイクを選択
-4. 出力先に「CABLE Input」を選択
-5. OBS/Discordで「CABLE Output」をマイクに設定
-6. プリセットを選んで「開始」
-
-## 開発
-
-### 技術スタック
-- **フロントエンド**: React + TypeScript + Tailwind CSS
-- **バックエンド**: Rust (Tauri v2)
-- **音声処理**: cpal (WASAPI) + 自前DSP
-- **AI (v0.2)**: GTCRN via ONNX Runtime
-
-### ビルド
+## Build
 
 ```bash
-# 開発
 npm install
-npm run tauri dev
-
-# リリースビルド
-npm run tauri build
+npx tauri build
 ```
 
-### 必要な開発環境
-- Node.js 18+
-- Rust 1.70+
-- Visual Studio 2022 (C++ workload)
+## Dev
 
-## ロードマップ
+```bash
+npx tauri dev
+```
 
-- [x] v0.1 - DSP処理 + VB-CABLE連携 + 基本UI
-- [ ] v0.2 - AIノイズ除去 (GTCRN)
-- [ ] v0.3 - 軽量AIモード + マイク自動検出
-- [ ] v1.0 - 自前仮想デバイスドライバー (VB-CABLE不要に)
+## Tech Stack
 
-## ライセンス
+- **Frontend**: React + TypeScript + Tailwind CSS
+- **Desktop**: Tauri v2
+- **Audio Capture/Playback**: cpal (WASAPI)
+- **AI Noise Reduction**: DeepFilterNet3 (tract), GTCRN (ort/ONNX Runtime)
+- **Voice Activity Detection**: Silero VAD (ONNX)
+- **DSP**: Custom Rust implementation
+
+## AI Models
+
+| Model | Size | Use |
+|-------|------|-----|
+| DeepFilterNet3 | 8.3MB | High-quality noise reduction |
+| GTCRN | 524KB | Lightweight, keyboard noise |
+| Silero VAD | 2.2MB | Voice activity detection |
+
+## License
 
 MIT
