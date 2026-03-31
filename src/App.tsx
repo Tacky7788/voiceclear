@@ -180,12 +180,12 @@ function App() {
               <span className="text-[14px] text-[var(--color-text-dim)] font-semibold">出力音量</span>
               <span className="text-[14px] text-[var(--color-text)] font-mono tabular-nums font-bold">{outputGain > 10 ? '+' : ''}{Math.round((outputGain / 10 - 1) * 100)}%</span>
             </div>
-            <input type="range" min={5} max={20} value={outputGain}
+            <input type="range" min={5} max={40} value={outputGain}
               onChange={e => { const v = Number(e.target.value); setOutputGain(v); saveSettings({ outputGain: v }); invoke('set_output_gain', { value: v }).catch(() => {}) }}
-              style={{ background: `linear-gradient(to right, var(--color-green) ${((outputGain - 5) / 15) * 100}%, var(--color-border) ${((outputGain - 5) / 15) * 100}%)` }} />
+              style={{ background: `linear-gradient(to right, var(--color-green) ${((outputGain - 5) / 35) * 100}%, var(--color-border) ${((outputGain - 5) / 35) * 100}%)` }} />
             <div className="flex justify-between mt-1">
               <span className="text-[9px] text-[var(--color-text-faint)]">-50%</span>
-              <span className="text-[9px] text-[var(--color-text-faint)]">+100%</span>
+              <span className="text-[9px] text-[var(--color-text-faint)]">+300%</span>
             </div>
           </div>
 
